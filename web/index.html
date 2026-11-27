@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>stat-test-kit · 轻量统计检验与推断实验室</title>
+  <link rel="stylesheet" href="/vendor/katex.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/vendor/plotly-basic.min.js"></script>
+  <script defer src="/vendor/katex.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">Σ</span>
+        <div>
+          <strong class="brand-title">stat-test-kit</strong>
+          <span class="brand-sub">高校统计检验与蒙特卡洛推断实验室</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="统计模块切换">
+        <button type="button" class="nav-tab active" data-tab="t_test">t 检验</button>
+        <button type="button" class="nav-tab" data-tab="chi_square">卡方检验</button>
+        <button type="button" class="nav-tab" data-tab="anova">方差分析</button>
+        <button type="button" class="nav-tab" data-tab="bootstrap">置信区间 &amp; Bootstrap</button>
+        <button type="button" class="nav-tab" data-tab="simulation">蒙特卡洛与样本量</button>
+      </nav>
+
+      <div class="header-actions">
+        <span id="quota-pill" class="quota-pill" title="每日 00:00 (UTC+8) 自动重置">载入配额中...</span>
+        <button type="button" id="account-btn" class="btn btn-outline">登录 / API Key</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- ==================== 1. t 检验 ==================== -->
+    <section id="panel-t_test" class="workspace-panel active">
+      <div class="panel-grid">
+        <div class="card input-card">
+          <div class="card-head">
+            <h2>t 检验族（自动前提诊断）</h2>
+            <select id="t-example-select" class="select-sm" aria-label="加载内置示例">
+              <option value="">一键填入示例数据...</option>
+            </select>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              检验场景
+              <select id="t-mode">
+                <option value="two_sample">独立双样本（自动判别 Student / Welch / Mann-Whitney）</option>
+                <option value="one_sample">单样本 vs 理论均值 μ₀</option>
+                <option value="paired">配对样本（前测 vs 后测）</option>
+                <option value="summary_two_sample">汇总统计量双样本（仅填 n, 均值, 标准差）</option>
+                <option value="summary_one_sample">汇总统计量单样本（仅填 n, 均值, 标准差）</option>
+              </select>
+            </label>
+            <label>
+              备择假设与显著性 α
+              <div class="inline-pair">
+                <select id="t-alt">
+                  <option value="two-sided">双侧 (≠)</option>
+                  <option value="greater">右侧 (&gt;)</option>
+                  <option value="less">左侧 (&lt;)</option>
+                </select>
+                <input id="t-alpha" type="number" step="0.01" min="0.001" max="0.49" value="0.05">
+              </div>
+            </label>
+          </div>
+
+          <div id="t-raw-inputs">
+            <div class="form-row two-col">
+              <label>
+                第 1 组名称
+                <input id="t-name1" type="text" value="组 A" maxlength="40">
+              </label>
+              <label id="t-name2-wrap">
+                第 2 组名称
+                <input id="t-name2" type="text" value="组 B" maxlength="40">
+              </label>
+              <label id="t-mu0-wrap" hidden>
+                检验基准均值 μ₀
+                <input id="t-mu0" type="number" step="any" value="0">
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>
+                第 1 组数据（直接从 Excel/问卷粘贴，支持换行/逗号/空格/Tab）
+                <textarea id="t-text1" rows="4" placeholder="例如：84, 88, 91, 79, 86, 92..."></textarea>
+              </label>
+              <div id="t-preview1" class="parse-hint"></div>
+            </div>
+
+            <div class="form-row" id="t-text2-wrap">
+              <label>
+                第 2 组数据
+                <textarea id="t-text2" rows="4" placeholder="例如：76, 78, 81, 74, 79, 82..."></textarea>
+              </label>
+              <div id="t-preview2" class="parse-hint"></div>
+            </div>
+          </div>
+
+          <div id="t-summary-inputs" hidden>
+            <div class="form-row three-col">
+              <label>组 1 样本量 n₁ <input id="t-s-n1" type="number" min="2" value="30"></label>
+              <label>组 1 均值 x̄₁ <input id="t-s-m1" type="number" step="any" value="82.5"></label>
+              <label>组 1 标准差 s₁ <input id="t-s-sd1" type="number" step="any" min="0" value="6.4"></label>
+            </div>
+            <div id="t-summary-g2" class="form-row three-col">
+              <label>组 2 样本量 n₂ <input id="t-s-n2" type="number" min="2" value="30"></label>
+              <label>组 2 均值 x̄₂ <input id="t-s-m2" type="number" step="any" value="78.1"></label>
+              <label>组 2 标准差 s₂ <input id="t-s-sd2" type="number" step="any" min="0" value="8.2"></label>
+            </div>
+            <div class="form-row two-col">
+              <label id="t-s-mu0-wrap" hidden>检验基准 μ₀ <input id="t-s-mu0" type="number" step="any" value="80"></label>
+              <label id="t-s-eq-wrap" class="checkbox-label">
+                <input id="t-s-eq" type="checkbox"> 假设两组方差齐性（不勾选则默认使用更稳健的 Welch's t）
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              检验方法策略
+              <select id="t-method">
+                <option value="auto">自动诊断路由（推荐）</option>
+                <option value="welch_t">强制 Welch's t</option>
+                <option value="student_t">强制 Student's t</option>
+                <option value="mann_whitney">强制 Mann-Whitney U（独立双样本）</option>
+                <option value="wilcoxon">强制 Wilcoxon 符号秩（单样本/配对）</option>
+              </select>
+            </label>
+            <div class="action-align">
+              <button type="button" id="btn-run-t" class="btn btn-primary">运行检验</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="result-t_test" class="result-pane">
+          <div class="empty-state">粘贴数据或点击右上角“一键填入示例数据”，立即获得前提诊断、APA 结论、拒绝域图、LaTeX 推导与离群值稳健性对照。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 卡方检验 ==================== -->
+    <section id="panel-chi_square" class="workspace-panel">
+      <div class="panel-grid">
+        <div class="card input-card">
+          <div class="card-head">
+            <h2>卡方检验与 Fisher 精确检验</h2>
+            <button type="button" id="btn-chi-example" class="btn btn-sm btn-outline">填入校园问卷示例</button>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              卡方场景
+              <select id="chi-mode">
+                <option value="independence">R×C 列联表独立性检验（2×2 稀疏自动切换 Fisher）</option>
+                <option value="gof">一维拟合优度检验（观测频数 vs 理论比例）</option>
+              </select>
+            </label>
+            <label>
+              显著性水平 α
+              <input id="chi-alpha" type="number" step="0.01" min="0.001" max="0.49" value="0.05">
+            </label>
+          </div>
+
+          <div id="chi-indep-box">
+            <div class="toolbar-inline">
+              <span>维度（2~10）：</span>
+              <button type="button" id="chi-add-row" class="btn btn-sm btn-outline">+ 行</button>
+              <button type="button" id="chi-del-row" class="btn btn-sm btn-outline">- 行</button>
+              <button type="button" id="chi-add-col" class="btn btn-sm btn-outline">+ 列</button>
+              <button type="button" id="chi-del-col" class="btn btn-sm btn-outline">- 列</button>
+            </div>
+            <div tabindex="0" role="region" aria-label="列联表输入网格" class="table-wrapper">
+              <table id="chi-grid" class="edit-table"></table>
+            </div>
+            <label class="form-row">
+              或直接粘贴 Excel 频数矩阵（Tab/空格分隔，优先于网格）
+              <textarea id="chi-paste" rows="3" placeholder="可选：直接粘贴如&#10;45	22	13&#10;32	30	18"></textarea>
+            </label>
+            <div class="form-row two-col">
+              <label>
+                检验策略
+                <select id="chi-method">
+                  <option value="auto">自动（2×2 期望频数不足时切换 Fisher 精确检验）</option>
+                  <option value="chi2">皮尔逊卡方检验</option>
+                  <option value="fisher">Fisher 精确检验（仅 2×2）</option>
+                </select>
+              </label>
+              <label class="checkbox-label">
+                <input id="chi-yates" type="checkbox"> 2×2 表启用 Yates 连续性校正
+              </label>
+            </div>
+          </div>
+
+          <div id="chi-gof-box" hidden>
+            <label class="form-row">
+              各类别观测频数（逗号或空格分隔）
+              <input id="chi-gof-obs" type="text" value="48, 52, 65, 35">
+            </label>
+            <label class="form-row">
+              理论概率分布（留空则默认均匀分布，各值之和需为 1）
+              <input id="chi-gof-probs" type="text" placeholder="例如：0.25, 0.25, 0.25, 0.25">
+            </label>
+            <label class="form-row">
+              类别标签（可选，逗号分隔）
+              <input id="chi-gof-labels" type="text" value="选项A, 选项B, 选项C, 选项D">
+            </label>
+          </div>
+
+          <button type="button" id="btn-run-chi" class="btn btn-primary">运行卡方检验</button>
+        </div>
+
+        <div id="result-chi_square" class="result-pane">
+          <div class="empty-state">填写列联表或点击“填入校园问卷示例”，自动检测 Cochran 期望频数条件并绘制标准化残差热力图。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 方差分析 (ANOVA) ==================== -->
+    <section id="panel-anova" class="workspace-panel">
+      <div class="panel-grid">
+        <div class="card input-card">
+          <div class="card-head">
+            <h2>单因素方差分析（含事后多重比较）</h2>
+            <button type="button" id="btn-anova-example" class="btn btn-sm btn-outline">填入三组实验示例</button>
+          </div>
+
+          <div id="anova-groups-container" class="anova-groups"></div>
+          <div class="toolbar-inline">
+            <button type="button" id="anova-add-group" class="btn btn-sm btn-outline">+ 增加分组（最多 10 组）</button>
+          </div>
+
+          <div class="form-row three-col">
+            <label>
+              检验策略
+              <select id="anova-method">
+                <option value="auto">自动诊断路由（推荐）</option>
+                <option value="oneway_anova">经典 ANOVA + Tukey HSD</option>
+                <option value="welch_anova">Welch ANOVA + Games-Howell</option>
+                <option value="kruskal_wallis">Kruskal-Wallis + Dunn</option>
+              </select>
+            </label>
+            <label>
+              事后两两比较
+              <select id="anova-posthoc">
+                <option value="auto">整体显著时自动执行</option>
+                <option value="always">总是执行</option>
+                <option value="never">不执行</option>
+              </select>
+            </label>
+            <label>
+              显著性 α
+              <input id="anova-alpha" type="number" step="0.01" min="0.001" max="0.49" value="0.05">
+            </label>
+          </div>
+
+          <button type="button" id="btn-run-anova" class="btn btn-primary">运行方差分析</button>
+        </div>
+
+        <div id="result-anova" class="result-pane">
+          <div class="empty-state">至少填写 3 组样本数据，自动运行前提诊断、事后两两多重比较（Tukey HSD / Games-Howell / Dunn）并绘制显著性标注图。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 置信区间 & Bootstrap ==================== -->
+    <section id="panel-bootstrap" class="workspace-panel">
+      <div class="panel-grid">
+        <div class="card input-card">
+          <div class="card-head">
+            <h2>参数估计与向量化 Bootstrap</h2>
+            <button type="button" id="btn-boot-example" class="btn btn-sm btn-outline">填入右偏耗时示例</button>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              估计目标统计量
+              <select id="boot-stat">
+                <option value="mean">单组均值 (Mean) + t 解析对照</option>
+                <option value="median">单组中位数 (Median)</option>
+                <option value="mean_diff">双组均值差 (Mean Diff) + Welch 对照</option>
+                <option value="proportion">总体比例 (Proportion) + Wilson 对照</option>
+              </select>
+            </label>
+            <label>
+              区间方法
+              <select id="boot-method">
+                <option value="bca">BCa（偏差校正与加速法，推荐）</option>
+                <option value="percentile">Percentile（百分位法）</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="boot-raw-box">
+            <label class="form-row">
+              样本 1 数据
+              <textarea id="boot-text1" rows="4" placeholder="粘贴一列数值..."></textarea>
+            </label>
+            <label class="form-row" id="boot-text2-wrap" hidden>
+              样本 2 数据（用于计算 样本 1 - 样本 2 均值差）
+              <textarea id="boot-text2" rows="3" placeholder="粘贴第二组数值..."></textarea>
+            </label>
+          </div>
+
+          <div id="boot-prop-box" class="form-row two-col" hidden>
+            <label>成功次数 (successes) <input id="boot-succ" type="number" min="0" value="38"></label>
+            <label>总试验次数 (trials) <input id="boot-trials" type="number" min="2" value="50"></label>
+          </div>
+
+          <div class="form-row three-col">
+            <label>置信水平 <input id="boot-conf" type="number" step="0.01" min="0.5" max="0.99" value="0.95"></label>
+            <label>重抽样次数 B <input id="boot-n" type="number" step="100" min="100" max="5000" value="2000"></label>
+            <label>随机种子 seed <input id="boot-seed" type="number" value="42"></label>
+          </div>
+
+          <button type="button" id="btn-run-boot" class="btn btn-primary">运行 Bootstrap 估计</button>
+        </div>
+
+        <div id="result-bootstrap" class="result-pane">
+          <div class="empty-state">对比参数解析置信区间与非参数 BCa Bootstrap 分布，直观评估偏态数据下的区间稳健性。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 蒙特卡洛与样本量 ==================== -->
+    <section id="panel-simulation" class="workspace-panel">
+      <div class="panel-grid">
+        <div class="card input-card">
+          <div class="card-head">
+            <h2>课堂蒙特卡洛实验室 &amp; 样本量规划</h2>
+            <button type="button" id="btn-share-sim" class="btn btn-sm btn-outline">复制课堂演示链接</button>
+          </div>
+
+          <label class="form-row">
+            选择实验主题
+            <select id="sim-topic">
+              <option value="type1">实验 1：第一类错误与 H₀ 下 p 值均匀分布</option>
+              <option value="ci_cov">实验 2：置信区间频率派覆盖率直观演示</option>
+              <option value="sample_size">工具 3：t 检验族样本量与检验效能 (Power) 曲线</option>
+              <option value="power_mc">实验 4：t 检验效能蒙特卡洛交叉验证</option>
+            </select>
+          </label>
+
+          <div id="sim-params-type1" class="sim-param-group">
+            <div class="form-row two-col">
+              <label>每组样本量 n (3~500) <input id="s-t1-n" type="number" min="3" max="500" value="30"></label>
+              <label>显著性水平 α <input id="s-t1-alpha" type="number" step="0.01" min="0.001" max="0.49" value="0.05"></label>
+            </div>
+            <div class="form-row two-col">
+              <label>
+                总体分布形态
+                <select id="s-t1-dist">
+                  <option value="normal">正态分布 N(0, 1)</option>
+                  <option value="exponential">强右偏指数分布 Exp(1)-1</option>
+                  <option value="uniform">均匀分布 U(-√3, √3)</option>
+                </select>
+              </label>
+              <label>
+                检验类型
+                <select id="s-t1-type">
+                  <option value="two_sample">独立双样本 t 检验</option>
+                  <option value="one_sample">单样本 t 检验</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row two-col">
+              <label>模拟次数 (游客≤2000 / 登录≤10000) <input id="s-t1-nsim" type="number" step="100" min="100" max="10000" value="2000"></label>
+              <label>随机种子 seed <input id="s-t1-seed" type="number" value="42"></label>
+            </div>
+          </div>
+
+          <div id="sim-params-ci_cov" class="sim-param-group" hidden>
+            <div class="form-row two-col">
+              <label>每组样本量 n <input id="s-ci-n" type="number" min="3" max="500" value="25"></label>
+              <label>置信水平 <input id="s-ci-conf" type="number" step="0.01" min="0.5" max="0.99" value="0.95"></label>
+            </div>
+            <div class="form-row two-col">
+              <label>模拟次数 <input id="s-ci-nsim" type="number" step="100" min="100" max="10000" value="1000"></label>
+              <label>随机种子 seed <input id="s-ci-seed" type="number" value="42"></label>
+            </div>
+          </div>
+
+          <div id="sim-params-sample_size" class="sim-param-group" hidden>
+            <div class="form-row two-col">
+              <label>
+                t 检验类型
+                <select id="s-ss-mode">
+                  <option value="two_sample">独立双样本 t 检验</option>
+                  <option value="one_sample">单样本 t 检验</option>
+                  <option value="paired">配对样本 t 检验</option>
+                </select>
+              </label>
+              <label>
+                备择假设
+                <select id="s-ss-alt">
+                  <option value="two-sided">双侧</option>
+                  <option value="greater">单侧 (&gt;)</option>
+                  <option value="less">单侧 (&lt;)</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row three-col">
+              <label>预期效应量 Cohen's d <input id="s-ss-d" type="number" step="0.05" min="0.05" max="5" value="0.5"></label>
+              <label>目标效能 Power <input id="s-ss-pow" type="number" step="0.05" min="0.1" max="0.99" value="0.80"></label>
+              <label>显著性 α <input id="s-ss-alpha" type="number" step="0.01" min="0.001" max="0.49" value="0.05"></label>
+            </div>
+          </div>
+
+          <div id="sim-params-power_mc" class="sim-param-group" hidden>
+            <div class="form-row two-col">
+              <label>
+                t 检验类型
+                <select id="s-pm-mode">
+                  <option value="two_sample">独立双样本 t 检验</option>
+                  <option value="one_sample">单样本 t 检验</option>
+                  <option value="paired">配对样本 t 检验</option>
+                </select>
+              </label>
+              <label>效应量 d <input id="s-pm-d" type="number" step="0.05" value="0.5"></label>
+            </div>
+            <div class="form-row three-col">
+              <label>每组 n <input id="s-pm-n" type="number" min="3" max="500" value="30"></label>
+              <label>显著性 α <input id="s-pm-alpha" type="number" step="0.01" value="0.05"></label>
+              <label>模拟次数 <input id="s-pm-nsim" type="number" step="100" min="100" max="10000" value="2000"></label>
+            </div>
+            <label class="form-row">随机种子 seed <input id="s-pm-seed" type="number" value="42"></label>
+          </div>
+
+          <div class="cache-note">同种子课堂演示链接自动命中内存 LRU 缓存，全班 50 人同时打开不重复消耗服务器 CPU 与重计算配额。</div>
+          <button type="button" id="btn-run-sim" class="btn btn-primary">运行模拟 / 计算</button>
+        </div>
+
+        <div id="result-simulation" class="result-pane">
+          <div class="empty-state">调节参数运行蒙特卡洛模拟或计算所需实验样本量，点击“复制课堂演示链接”可直接发给全班还原同一实验现场。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>stat-test-kit · 纯内存统计计算（绝不存储您粘贴的成绩或实验数据）· 2C4G 轻量部署保护</span>
+    <span><a href="/docs" target="_blank" rel="noopener">REST API Swagger 文档</a></span>
+  </footer>
+
+  <!-- Native Modal Dialog for Passwordless Email OTP & Personal Bearer API Keys -->
+  <dialog id="auth-dialog" aria-labelledby="auth-dialog-title" closedby="any">
+    <div class="dialog-header">
+      <h1 id="auth-dialog-title">邮箱登录与个人云端 API Key</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-close" aria-label="关闭弹窗">×</button>
+      </form>
+    </div>
+
+    <div id="auth-alert" class="inline-alert" hidden></div>
+
+    <div id="auth-guest-view">
+      <p class="dialog-desc">
+        免费验证个人邮箱（无需密码）即可将每日配额从 <strong>15 检验 / 5 模拟</strong> 提升至
+        <strong>150 检验 / 40 模拟</strong>（单次模拟上限 10,000 次），并支持创建个人云端 Bearer API Key。
+      </p>
+      <div class="form-row">
+        <label>
+          电子邮箱
+          <div class="inline-pair">
+            <input id="auth-email" type="email" placeholder="name@university.edu.cn" autofocus>
+            <button type="button" id="btn-send-code" class="btn btn-outline">发送验证码</button>
+          </div>
+        </label>
+      </div>
+      <div class="form-row">
+        <label>
+          6 位数字验证码
+          <div class="inline-pair">
+            <input id="auth-code" type="text" inputmode="numeric" maxlength="6" placeholder="输入 6 位验证码">
+            <button type="button" id="btn-verify-code" class="btn btn-primary">验证并登录</button>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div id="auth-user-view" hidden>
+      <div class="user-banner">
+        <div>
+          <strong id="auth-user-email"></strong>
+          <div id="auth-user-quota" class="muted"></div>
+        </div>
+        <button type="button" id="btn-logout" class="btn btn-sm btn-outline">退出登录</button>
+      </div>
+
+      <h2 class="subhead">个人云端 Bearer API Key（最多 3 个）</h2>
+      <div class="inline-pair form-row">
+        <input id="new-key-name" type="text" maxlength="40" placeholder="密钥用途备注，如 lab-python">
+        <button type="button" id="btn-create-key" class="btn btn-primary">生成新密钥</button>
+      </div>
+
+      <div id="new-key-reveal" class="key-reveal" hidden>
+        <p><strong>仅展示一次，请立即复制保存：</strong></p>
+        <div class="inline-pair">
+          <code id="new-key-value"></code>
+          <button type="button" id="btn-copy-new-key" class="btn btn-sm btn-outline">复制</button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-label="个人 API 密钥列表" class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>名称</th><th>前缀</th><th>状态</th><th>操作</th></tr>
+          </thead>
+          <tbody id="api-keys-tbody"></tbody>
+        </table>
+      </div>
+
+      <details class="code-details">
+        <summary>查看云端 API 调用示例（curl / Python）</summary>
+        <pre id="api-snippet" class="code-box"></pre>
+      </details>
+    </div>
+  </dialog>
+</body>
+</html>
