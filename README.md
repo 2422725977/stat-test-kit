@@ -72,18 +72,46 @@ $$\hat{a} = \frac{\sum_{i=1}^{n}(\bar{\theta}_{(\cdot)} - \hat{\theta}_{(-i)})^3
 
 ---
 
-## 4. 快速开始
+## 4. 快速开始与运维部署
+
+完整技术架构、全部环境变量表、Nginx/Caddy HTTPS 反代与同机共存指南见 **[docs/DEPLOY.md](docs/DEPLOY.md)**。
 
 ### 4.1 方式一：2C4G 云服务器 Docker Compose 一键部署（推荐）
 
 ```bash
 git clone https://github.com/2422725977/stat-test-kit.git && cd stat-test-kit
 cp .env.example .env
-# 生产部署请务必修改 .env 中的 SECRET_KEY；配置 SMTP 时将 MAIL_MODE 改为 smtp
+# 生成强随机 SECRET_KEY；配置真实发信时将 MAIL_MODE 改为 smtp 并填写 SMTP_*
 docker compose up --build -d
 ```
 
-打开浏览器访问 `http://<你的服务器IP>:8000` 即可使用，Swagger API 文档位于 `/docs`，健康检查端点 `/api/v1/health`。
+打开浏览器访问 `http://<你的服务器IP>:8000` 即可使用（若 8000 端口已被其他服务如 `smart_data_analyzer` 占用，可在 `.env` 将 `PORT` 改为 `8001`），Swagger API 文档位于 `/docs`，健康检查端点 `/api/v1/health`。
+
+<details>
+<summary><strong>AI Agent 一键部署提示词（直接复制给服务器上的 Claude Code / Codex / Antigravity / Cursor）</strong></summary>
+
+```text
+请帮我部署开源项目 stat-test-kit 到当前服务器（2C4G 资源受限环境）：
+仓库地址：https://github.com/2422725977/stat-test-kit.git
+详细运维规范请先阅读仓库内的 docs/DEPLOY.md。
+
+请按以下顺序自动完成，并在最后汇报访问地址、模式、容器资源占用与验收结果：
+1. 环境与端口检查：
+   - 优先使用 Docker + Docker Compose（docker info 成功）；若无 Docker 则按 docs/DEPLOY.md 路径 B 使用 Python 3.12 venv + systemd 部署并安装 fonts-wqy-microhei。
+   - 检查 8000 端口是否已被占用（例如同机运行了 smart_data_analyzer）；若被占用则自动改用 8001 或其他空闲端口并记录最终 PORT。
+2. 拉取代码并配置 .env：
+   - 克隆仓库到当前目录或 /opt/stat-test-kit 并复制 .env.example 为 .env。
+   - 务必使用 python3 secrets 生成 >=32 位强随机 SECRET_KEY 替换占位值。
+   - 若我未提供 SMTP 账号密码，先保持 MAIL_MODE=console 以便立即启动试跑（并告知我查看验证码日志的命令）；若我提供了 SMTP 参数，则设为 MAIL_MODE=smtp 并写入对应项。
+   - 若前端挂在 Nginx/Caddy HTTPS 反代后，设置 TRUST_PROXY_HEADERS=true。
+   - 严格保持 MAX_CONCURRENT_HEAVY=1、uvicorn --workers 1 以及 docker-compose.yml 的 CPU/内存硬限，严禁调大并发压满 2C4G。
+3. 启动并验收：
+   - Docker 方案运行 docker compose up --build -d；
+   - 依次验收 GET /api/v1/health 返回 status=ok、GET / 返回 200、GET /vendor/plotly-basic.min.js 返回 200、POST /api/v1/tests/t-test 返回含 apa_zh 的 200、POST /api/v1/sim/sample-size (d=0.5, power=0.8) 返回 required_n=64；
+   - 输出 docker stats --no-stream stat-test-kit 内存与 CPU 占用、日志查看与停止命令。
+```
+
+</details>
 
 ### 4.2 方式二：本地 Python 源码运行与测试
 
