@@ -1,0 +1,19 @@
+services:
+  stat-test-kit:
+    build: .
+    image: stat-test-kit:latest
+    container_name: stat-test-kit
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+    cpus: "1.5"
+    mem_limit: "1024m"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
