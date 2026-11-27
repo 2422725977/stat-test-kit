@@ -133,9 +133,13 @@ def _run_mann_whitney_core(
     alpha: float,
     alternative: Alternative,
 ) -> dict[str, Any]:
+    if float(np.ptp(np.concatenate([x, y]))) == 0.0:
+        raise ValueError("两组所有观测值完全相同（零方差 / zero variance），无法运行 Mann-Whitney U 秩检验")
     mw = stats.mannwhitneyu(x, y, alternative=alternative)
     u_stat = float(mw.statistic)
     p_val = float(mw.pvalue)
+    if not (math.isfinite(u_stat) and math.isfinite(p_val)):
+        raise ValueError("样本数据退化（零方差），Mann-Whitney U 检验无法计算有效 p 值")
     # Rank-biserial correlation r = 2U/(n1*n2) - 1
     r_rb = float(2.0 * u_stat / (x.size * y.size) - 1.0)
     return {

@@ -49,7 +49,12 @@ export async function apiRequest(url, { method = "GET", body = null, responseTyp
         return apiRequest(url, { method, body, responseType });
       }
     }
-    const err = new Error(errData.message || errData.detail || `HTTP ${res.status}`);
+    const detailMsg = Array.isArray(errData.detail)
+      ? errData.detail.map((d) => (typeof d === "object" && d?.msg ? d.msg : String(d))).join("；")
+      : typeof errData.detail === "string"
+        ? errData.detail
+        : "";
+    const err = new Error(errData.message || detailMsg || `HTTP ${res.status}`);
     err.code = errData.code;
     err.status = res.status;
     throw err;

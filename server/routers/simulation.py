@@ -60,45 +60,58 @@ class SampleSizeRequest(BaseModel):
     ratio: float = Field(default=1.0, ge=0.1, le=10.0)
 
 
-def _check_sim_ceiling(request: Request, n_sim: int) -> None:
+def _make_sim_ceiling_check(request: Request, n_sim: int):
     settings = request.app.state.settings
-    auth: AuthService = request.app.state.auth
-    identity = auth.resolve_identity(request)
-    max_sim = settings.user_max_sim if identity.tier == "user" else settings.guest_max_sim
-    if n_sim > max_sim:
-        raise QuotaExceededError(
-            f"游客单次蒙特卡洛模拟上限为 {max_sim} 次；验证邮箱登录即可免费解锁最高 {settings.user_max_sim} 次！",
-            code="tier_limit_exceeded",
-            tier=identity.tier,
-        )
+
+    def _check(identity) -> None:
+        max_sim = settings.user_max_sim if identity.tier == "user" else settings.guest_max_sim
+        if n_sim > max_sim:
+            raise QuotaExceededError(
+                f"游客单次蒙特卡洛模拟上限为 {max_sim} 次；验证邮箱登录即可免费解锁最高 {settings.user_max_sim} 次！",
+                code="tier_limit_exceeded",
+                tier=identity.tier,
+            )
+
+    return _check
 
 
 @router.post("/type1-error")
 async def api_type1_error(body: Type1SimRequest, request: Request, response: Response) -> dict:
-    _check_sim_ceiling(request, body.n_sim)
     ck = build_cache_key("type1", body.model_dump())
 
     def _compute() -> dict:
         return to_clean_dict(simulate_type1_error(**body.model_dump()))
 
-    return await run_quota_guarded(request, response, kind="heavy", fn=_compute, cache_key=ck)
+    return await run_quota_guarded(
+        request,
+        response,
+        kind="heavy",
+        fn=_compute,
+        cache_key=ck,
+        pre_compute_check=_make_sim_ceiling_check(request, body.n_sim),
+    )
 
 
 @router.post("/ci-coverage")
 async def api_ci_coverage(body: CICoverageSimRequest, request: Request, response: Response) -> dict:
-    _check_sim_ceiling(request, body.n_sim)
     ck = build_cache_key("ci_cov", body.model_dump())
 
     def _compute() -> dict:
         return to_clean_dict(simulate_ci_coverage(**body.model_dump()))
 
-    return await run_quota_guarded(request, response, kind="heavy", fn=_compute, cache_key=ck)
+    return await run_quota_guarded(
+        request,
+        response,
+        kind="heavy",
+        fn=_compute,
+        cache_key=ck,
+        pre_compute_check=_make_sim_ceiling_check(request, body.n_sim),
+    )
 
 
 @router.post("/power")
 async def api_power(body: PowerSimRequest, request: Request, response: Response) -> dict:
     if body.run_mc:
-        _check_sim_ceiling(request, body.n_sim)
         ck = build_cache_key("power_mc", body.model_dump())
 
         def _compute() -> dict:
@@ -114,7 +127,14 @@ async def api_power(body: PowerSimRequest, request: Request, response: Response)
                 )
             )
 
-        return await run_quota_guarded(request, response, kind="heavy", fn=_compute, cache_key=ck)
+        return await run_quota_guarded(
+            request,
+            response,
+            kind="heavy",
+            fn=_compute,
+            cache_key=ck,
+            pre_compute_check=_make_sim_ceiling_check(request, body.n_sim),
+        )
 
     def _compute_ana() -> dict:
         p = calculate_t_power(

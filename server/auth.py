@@ -69,16 +69,24 @@ class AuthService:
 
     def extract_client_ip(self, request: Request) -> str:
         if self.settings.trust_proxy_headers:
-            xff = request.headers.get("x-forwarded-for", "").strip()
-            if xff:
-                # Take the left-most client IP when behind trusted reverse proxy
-                first = xff.split(",")[0].strip()
-                if first:
-                    return first
             real_ip = request.headers.get("x-real-ip", "").strip()
             if real_ip:
                 return real_ip
+            xff = request.headers.get("x-forwarded-for", "").strip()
+            if xff:
+                # Take the right-most proxy-appended hop to prevent left-side client spoofing
+                hops = [h.strip() for h in xff.split(",") if h.strip()]
+                if hops:
+                    return hops[-1]
         return request.client.host if request.client else "127.0.0.1"
+
+    def is_https_request(self, request: Request) -> bool:
+        if request.url.scheme == "https":
+            return True
+        if self.settings.trust_proxy_headers:
+            proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+            return proto == "https"
+        return False
 
     def verify_otp(self, email: str, code: str) -> dict[str, Any] | None:
         norm = email.strip().lower()
@@ -205,9 +213,15 @@ class AuthService:
         origin = request.headers.get("origin") or request.headers.get("referer")
         if not origin:
             return
-        parsed = urlparse(origin)
+        cleaned = origin.strip()
+        if cleaned.lower() == "null":
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "csrf_rejected", "message": "不接受 Origin: null 的跨源 Cookie 请求"},
+            )
+        parsed = urlparse(cleaned)
         req_host = request.headers.get("host") or request.url.netloc
-        if parsed.netloc and req_host and parsed.netloc.lower() != req_host.lower():
+        if not parsed.netloc or (req_host and parsed.netloc.lower() != req_host.lower()):
             raise HTTPException(
                 status_code=403,
                 detail={"code": "csrf_rejected", "message": "跨源 Cookie 写请求被 CSRF 策略拒绝，外部程序请使用 Bearer API Key"},

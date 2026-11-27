@@ -19,7 +19,7 @@ def attach_headers_and_guest_cookie(
     cache_hit: bool | None = None,
 ) -> None:
     if identity.auth_via == "new_guest" and identity.guest_id:
-        is_https = request.url.scheme == "https"
+        is_https = auth.is_https_request(request)
         auth.set_guest_cookie(response, identity.guest_id, secure=is_https)
     response.headers["X-Quota-Remaining-Light"] = str(snap.light_remaining)
     response.headers["X-Quota-Remaining-Heavy"] = str(snap.heavy_remaining)
@@ -35,20 +35,25 @@ async def run_quota_guarded(
     kind: QuotaKind,
     fn: Callable[..., Any],
     cache_key: str | None = None,
+    pre_compute_check: Callable[[Identity], None] | None = None,
 ) -> Any:
     auth: AuthService = request.app.state.auth
     guard: ResourceGuard = request.app.state.guard
 
     identity = auth.resolve_identity(request)
+    auth.enforce_csrf_if_cookie(request, identity)
     ip = auth.extract_client_ip(request)
     guard.check_burst(ip)
 
-    # Check deterministic cache BEFORE checking or consuming quota
+    # Check deterministic cache BEFORE tier ceilings or quota deduction
     hit, cached_val = guard.check_cache(cache_key)
     if hit:
         snap = guard.snapshot_quota(identity)
         attach_headers_and_guest_cookie(request, response, auth, identity, snap, cache_hit=True)
         return cached_val
+
+    if pre_compute_check is not None:
+        pre_compute_check(identity)
 
     # Check quota (does not deduct yet — deduction happens only after successful compute)
     guard.check_quota(identity, ip, kind)
