@@ -270,6 +270,23 @@ export function renderBootstrapResult(container, res, { onExportPlot, onExportCa
   });
 }
 
+const METRIC_META = {
+  nominal_alpha: { label: "名义显著性 α", pct: true },
+  empirical_type1_rate: { label: "经验第一类错误率", pct: true },
+  false_positives: { label: "假阳性次数", pct: false },
+  n_sim: { label: "模拟总次数", pct: false },
+  median_p: { label: "p 值中位数", pct: false, digits: 4 },
+  nominal_confidence: { label: "名义置信水平", pct: true },
+  coverage_rate: { label: "经验区间覆盖率", pct: true },
+  covered_count: { label: "命中真值次数", pct: false },
+  missed_count: { label: "未命中次数", pct: false },
+  avg_width: { label: "平均区间宽度", pct: false, digits: 3 },
+  empirical_power: { label: "经验检验效能", pct: true },
+  analytical_power: { label: "解析检验效能", pct: true },
+  type2_error_beta: { label: "第二类错误率 β", pct: true },
+  detected_count: { label: "成功检出次数", pct: false },
+};
+
 export function renderSimulationResult(container, res, { onExportPlot }) {
   const isPowerCurve = res.required_n !== undefined;
   let kpis = "";
@@ -282,7 +299,18 @@ export function renderSimulationResult(container, res, { onExportPlot }) {
     `;
   } else {
     kpis = Object.entries(res.metrics || {})
-      .map(([k, v]) => `<div class="kpi-box"><span>${escapeHtml(k)}</span><strong>${typeof v === "number" ? (v < 1 && v > 0 ? (v * 100).toFixed(2) + "%" : v) : escapeHtml(v)}</strong></div>`)
+      .map(([k, v]) => {
+        const meta = METRIC_META[k] || { label: k, pct: false, digits: 4 };
+        let disp;
+        if (typeof v === "number") {
+          if (meta.pct) disp = `${(v * 100).toFixed(2)}%`;
+          else if (Number.isInteger(v) && !meta.digits) disp = String(v);
+          else disp = v.toFixed(meta.digits ?? 3);
+        } else {
+          disp = escapeHtml(v);
+        }
+        return `<div class="kpi-box"><span>${escapeHtml(meta.label)}</span><strong>${disp}</strong></div>`;
+      })
       .join("");
   }
 

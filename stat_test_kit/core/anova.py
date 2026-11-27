@@ -351,10 +351,14 @@ def run_oneway_anova(
             for n, a in zip(names, arrays)
         ]
     else:
+        if float(np.ptp(np.concatenate(arrays))) == 0.0:
+            raise ValueError("所有分组观测值完全相同（零方差 / zero variance），无法运行 Kruskal-Wallis 检验")
         kw = stats.kruskal(*arrays)
         stat_name, stat_val = "H", float(kw.statistic)
         df_val = float(len(arrays) - 1)
         p_val, reject = float(kw.pvalue), float(kw.pvalue) < alpha
+        if not (math.isfinite(stat_val) and math.isfinite(p_val)):
+            raise ValueError("所有分组数据退化（零方差），无法运行 Kruskal-Wallis 检验")
         eps_sq = max(0.0, (stat_val - len(arrays) + 1) / (total_n - len(arrays))) if total_n > len(arrays) else 0.0
         es_name, es_val, es_kind = "ε²", float(eps_sq), "epsilon_sq"
         test_name = "Kruskal-Wallis 非参数秩和检验"

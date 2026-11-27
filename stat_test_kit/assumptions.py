@@ -207,6 +207,12 @@ def recommend_anova_method(
     ns: list[int],
 ) -> tuple[str, str]:
     """Recommend Classic ANOVA, Welch ANOVA, or Kruskal-Wallis based on assumptions."""
+    has_zero_var = any("零方差" in c.detail for c in norms)
+    if has_zero_var:
+        return (
+            "kruskal_wallis",
+            "存在零方差分组（无法计算 Welch 方差倒数权重），自动切换为非参数 Kruskal-Wallis 检验。",
+        )
     non_normal = any(c.passed is False for c in norms)
     if non_normal and min(ns) < 30:
         return (

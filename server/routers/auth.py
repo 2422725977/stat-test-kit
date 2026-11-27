@@ -61,7 +61,7 @@ def verify_code(body: VerifyCodeRequest, request: Request, response: Response) -
             detail={"code": "invalid_otp", "message": "验证码错误、已过期或尝试次数过多，请重新获取"},
         )
 
-    is_https = request.url.scheme == "https"
+    is_https = auth.is_https_request(request)
     auth.set_session_cookie(response, user["user_id"], user["email"], secure=is_https)
 
     # Return updated registered quota snapshot immediately

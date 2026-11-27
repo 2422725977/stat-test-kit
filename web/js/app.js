@@ -258,6 +258,26 @@ async function runTTest() {
 }
 
 // --- Module 2: Chi-Square ---
+function captureChiGridState() {
+  const rLabels = [...document.querySelectorAll("[data-row-label]")].map((el) => el.value);
+  const cLabels = [...document.querySelectorAll("[data-col-label]")].map((el) => el.value);
+  const values = [];
+  for (let i = 0; i < state.chiRows; i++) {
+    const row = [];
+    for (let j = 0; j < state.chiCols; j++) {
+      const cell = document.querySelector(`[data-cell="${i}-${j}"]`);
+      row.push(cell ? cell.value : "");
+    }
+    values.push(row);
+  }
+  return { values, rLabels, cLabels };
+}
+
+function resizeChiGrid(newRows, newCols) {
+  const prev = captureChiGridState();
+  renderChiGrid(newRows, newCols, prev.values, prev.rLabels, prev.cLabels);
+}
+
 function renderChiGrid(rows, cols, values = null, rLabels = null, cLabels = null) {
   state.chiRows = rows;
   state.chiCols = cols;
@@ -590,10 +610,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("#chi-indep-box").hidden = isGof;
     $("#chi-gof-box").hidden = !isGof;
   });
-  $("#chi-add-row").addEventListener("click", () => { if (state.chiRows < 10) renderChiGrid(state.chiRows + 1, state.chiCols); });
-  $("#chi-del-row").addEventListener("click", () => { if (state.chiRows > 2) renderChiGrid(state.chiRows - 1, state.chiCols); });
-  $("#chi-add-col").addEventListener("click", () => { if (state.chiCols < 10) renderChiGrid(state.chiRows, state.chiCols + 1); });
-  $("#chi-del-col").addEventListener("click", () => { if (state.chiCols > 2) renderChiGrid(state.chiRows, state.chiCols - 1); });
+  $("#chi-add-row").addEventListener("click", () => { if (state.chiRows < 10) resizeChiGrid(state.chiRows + 1, state.chiCols); });
+  $("#chi-del-row").addEventListener("click", () => { if (state.chiRows > 2) resizeChiGrid(state.chiRows - 1, state.chiCols); });
+  $("#chi-add-col").addEventListener("click", () => { if (state.chiCols < 10) resizeChiGrid(state.chiRows, state.chiCols + 1); });
+  $("#chi-del-col").addEventListener("click", () => { if (state.chiCols > 2) resizeChiGrid(state.chiRows, state.chiCols - 1); });
   $("#btn-run-chi").addEventListener("click", runChiSquare);
   $("#btn-chi-example").addEventListener("click", () => {
     const ex = state.examples.find((x) => x.module === "chi_square");

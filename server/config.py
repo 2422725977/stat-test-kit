@@ -72,6 +72,12 @@ class Settings(BaseSettings):
 
     def validate_startup(self) -> None:
         if self.mail_mode == "smtp":
+            insecure_defaults = {
+                "dev-insecure-secret-key-change-me-32bytes",
+                "change-me-to-a-strong-32-char-random-secret-key",
+            }
+            if len(self.secret_key) < 32 or self.secret_key in insecure_defaults:
+                raise ValueError("生产环境 (MAIL_MODE=smtp) 必须设置不少于 32 位且非默认值的强随机 SECRET_KEY")
             missing = [
                 name
                 for name, val in [

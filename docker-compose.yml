@@ -9,7 +9,7 @@ services:
     ports:
       - "${PORT:-8000}:8000"
     volumes:
-      - ./data:/app/data
+      - stk_data:/app/data
     cpus: "1.5"
     mem_limit: "1024m"
     healthcheck:
@@ -17,3 +17,6 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+volumes:
+  stk_data:

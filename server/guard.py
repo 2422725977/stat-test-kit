@@ -231,6 +231,11 @@ class ResourceGuard:
 
         loop = asyncio.get_running_loop()
         try:
+            # Double-check deterministic cache after acquiring semaphore to collapse thundering herd
+            hit_after, cached_after = self.check_cache(cache_key)
+            if hit_after:
+                return cached_after, True
+
             result = await asyncio.wait_for(
                 loop.run_in_executor(self._executor, lambda: fn(*args, **kwargs)),
                 timeout=self.settings.compute_timeout_seconds,

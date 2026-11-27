@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -98,6 +99,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=504,
             content={"code": "compute_timeout", "message": str(exc)},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _req_val_handler(_request: Request, exc: RequestValidationError):
+        msgs = []
+        for err in exc.errors()[:5]:
+            loc = ".".join(str(x) for x in err.get("loc", []) if x != "body")
+            msg = err.get("msg", "参数格式错误")
+            msgs.append(f"{loc}: {msg}" if loc else msg)
+        return JSONResponse(
+            status_code=422,
+            content={
+                "code": "validation_error",
+                "message": "输入参数校验失败：" + "；".join(msgs),
+                "detail": exc.errors(),
+            },
         )
 
     @app.exception_handler(ValueError)
