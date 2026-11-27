@@ -83,6 +83,7 @@ class PostHocComparison:
 
 @dataclass
 class TestResult:
+    __test__ = False
     test_name: str
     method_id: str
     statistic_name: str
