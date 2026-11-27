@@ -41,7 +41,7 @@ def _draw_rejection(ax: plt.Axes, rej: dict[str, Any], title: str) -> None:
     c_low = rej.get("crit_low")
     c_high = rej.get("crit_high")
 
-    ax.plot(xs, ys, color="#1E293B", linewidth=2.0, label="零假设分布 H₀")
+    ax.plot(xs, ys, color="#1E293B", linewidth=2.0, label="零假设分布 $H_0$")
     ax.fill_between(xs, 0, ys, color="#E2E8F0", alpha=0.45)
 
     if c_low is not None:
@@ -131,7 +131,7 @@ def _draw_groups(ax: plt.Axes, groups: list[dict[str, Any]], title: str, post_ho
         y_min = min(m - s for m, s in zip(means, sds))
 
     if mu0 is not None:
-        ax.axhline(float(mu0), color="#DC2626", linestyle="--", linewidth=1.4, label=f"基准 μ₀ = {mu0}")
+        ax.axhline(float(mu0), color="#DC2626", linestyle="--", linewidth=1.4, label=rf"基准 $\mu_0$ = {mu0}")
         ax.legend(frameon=False, fontsize=9)
 
     if post_hoc:
@@ -220,8 +220,8 @@ def _draw_simulation(ax: plt.Axes, pd: dict[str, Any], title: str) -> None:
         counts = np.asarray(pd["counts"], dtype=float)
         colors = ["#DC2626" if c < float(pd["alpha"]) else "#2563EB" for c in centers]
         ax.bar(centers, counts, width=0.045, color=colors, alpha=0.8)
-        ax.axhline(float(pd["expected_uniform_count"]), color="#0F172A", linestyle="--", linewidth=1.4, label="H₀ 均匀分布期望线")
-        ax.set_title(title or "H₀ 下 p 值分布（红色为第一类错误区域）", fontsize=12, fontweight="bold", pad=10)
+        ax.axhline(float(pd["expected_uniform_count"]), color="#0F172A", linestyle="--", linewidth=1.4, label="$H_0$ 均匀分布期望线")
+        ax.set_title(title or "$H_0$ 下 p 值分布（红色为第一类错误区域）", fontsize=12, fontweight="bold", pad=10)
         ax.set_xlabel("p 值")
         ax.set_ylabel("模拟次数")
         ax.legend(frameon=False, fontsize=9)
