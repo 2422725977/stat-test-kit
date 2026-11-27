@@ -273,7 +273,7 @@ def render_plot_bytes(
         raise ValueError("导出格式仅支持 'png' 或 'svg'")
     pd = result_dict.get("plot_data") or {}
     kind = pd.get("kind")
-    title = result_dict.get("test_name") or result_dict.get("title") or result_dict.get("statistic_name") or ""
+    title = (result_dict.get("test_name") or result_dict.get("title") or result_dict.get("statistic_name") or "").replace("H₀", "$H_0$").replace("μ₀", r"$\mu_0$")
 
     fig, ax = plt.subplots(figsize=(7.2, 4.4), dpi=dpi)
     try:
